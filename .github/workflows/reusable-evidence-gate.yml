@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fetch the validator
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: machina-sports/.github
           ref: ${{ inputs.gate-ref }}
