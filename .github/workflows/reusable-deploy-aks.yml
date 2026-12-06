@@ -51,16 +51,31 @@ on:
         required: false
         type: string
         default: ''
+      azure-client-id:
+        description: 'Client ID of the caller repo''s Azure identity (GitHub OIDC). When set, AZURE_CREDENTIALS is not used.'
+        required: false
+        type: string
+        default: ''
+      azure-tenant-id:
+        required: false
+        type: string
+        default: '92638905-912c-497c-a7b9-0a1fb3f08d10'
+      azure-subscription-id:
+        required: false
+        type: string
+        default: '95ecb697-8e3d-4029-b1c3-332ceed2ffd1'
     secrets:
       REGISTRY_URL:
         required: true
       AZURE_CREDENTIALS:
-        required: true
+        description: 'Legacy service-principal JSON. Only used when azure-client-id is empty.'
+        required: false
       SLACK_WEBHOOK:
         required: false
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   deploy:
@@ -94,16 +109,32 @@ jobs:
           fi
           echo "IMAGE_TAG '$IMAGE_TAG' matches '$TAG_PATTERN'"
 
-      - name: Login to Azure
+      - name: Login to Azure (OIDC)
+        if: inputs.azure-client-id != ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ inputs.azure-client-id }}
+          tenant-id: ${{ inputs.azure-tenant-id }}
+          subscription-id: ${{ inputs.azure-subscription-id }}
+
+      - name: Login to Azure (legacy secret)
+        if: inputs.azure-client-id == ''
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Install kubelogin
+        if: inputs.azure-client-id != ''
+        uses: azure/use-kubelogin@v1
+        with:
+          kubelogin-version: 'v0.2.22'
 
       - name: Get AKS credentials
         uses: azure/aks-set-context@v4
         with:
           cluster-name: ${{ inputs.aks-cluster }}
           resource-group: ${{ inputs.aks-resource-group }}
+          use-kubelogin: ${{ inputs.azure-client-id != '' && 'true' || 'false' }}
 
       - name: Deploy to AKS
         run: |
